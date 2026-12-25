@@ -1,0 +1,145 @@
+{
+  "name": "Kijiji Canada Multi-City Rental Market Digest (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "node-weekly-trigger",
+      "name": "Weekly Digest Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-urls",
+              "name": "searchUrls",
+              "value": "={{ ['https://www.kijiji.ca/b-apartments-condos/city-of-toronto/c37l1700273', 'https://www.kijiji.ca/b-apartments-condos/vancouver/c37l1700287'] }}",
+              "type": "array"
+            },
+            {
+              "id": "assign-max-results",
+              "name": "maxResults",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-pages",
+              "name": "maxPages",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-markets",
+      "name": "Set Canadian Market URLs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~kijiji-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchUrls: $json.searchUrls, maxResults: $json.maxResults, maxPages: $json.maxPages }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-apify-http",
+      "name": "Fetch Multi-City Kijiji Listings (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((i) => i.json);\nconst rows = raw.length === 1 && Array.isArray(raw[0]) ? raw[0] : raw;\nconst listings = rows.filter((r) => r && r.id && r.status !== 'no_results');\nconst prices = listings.map((r) => Number(r.price)).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);\nconst medianPrice = prices.length ? (prices.length % 2 === 1 ? prices[Math.floor(prices.length / 2)] : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2) : null;\nconst fsboCount = listings.filter((r) => String(r.for_rent_by || '').toLowerCase() === 'ownr').length;\nconst petCount = listings.filter((r) => ['1', 'true', 'limited', 'yes'].includes(String(r.pets_allowed || '').toLowerCase())).length;\nreturn listings.map((row) => ({\n  json: {\n    id: row.id,\n    title: (row.title || '').trim(),\n    price: row.price ?? null,\n    currency: row.currency || 'CAD',\n    bedrooms: row.bedrooms ?? null,\n    unit_type: row.unit_type || '',\n    location_name: row.location_name || '',\n    for_rent_by: row.for_rent_by || '',\n    marketListingCount: listings.length,\n    marketMedianRentCad: medianPrice,\n    marketFsboCount: fsboCount,\n    marketPetFriendlyCount: petCount,\n    url: row.url || ''\n  }\n}));"
+      },
+      "id": "node-market-digest",
+      "name": "Compute Canadian Market Benchmarks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Digest Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Canadian Market URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Canadian Market URLs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Multi-City Kijiji Listings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Multi-City Kijiji Listings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Compute Canadian Market Benchmarks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

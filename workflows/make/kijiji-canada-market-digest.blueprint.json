@@ -1,0 +1,108 @@
+{
+  "name": "Kijiji Canada Multi-City Rental Market Digest (Apify)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/benthepythondev~kijiji-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer {{YOUR_APIFY_TOKEN}}"
+          }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"searchUrls\": [\"https://www.kijiji.ca/b-apartments-condos/city-of-toronto/c37l1700273\", \"https://www.kijiji.ca/b-apartments-condos/vancouver/c37l1700287\"], \"maxResults\": 60, \"maxPages\": 2}",
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "expect": []
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "id",
+            "value": "{{2.id}}"
+          },
+          {
+            "name": "location_name",
+            "value": "{{2.location_name}}"
+          },
+          {
+            "name": "unit_type",
+            "value": "{{2.unit_type}}"
+          },
+          {
+            "name": "price",
+            "value": "{{2.price}}"
+          },
+          {
+            "name": "bedrooms",
+            "value": "{{2.bedrooms}}"
+          },
+          {
+            "name": "for_rent_by",
+            "value": "{{2.for_rent_by}}"
+          },
+          {
+            "name": "activation_date",
+            "value": "{{2.activation_date}}"
+          },
+          {
+            "name": "url",
+            "value": "{{2.url}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": false
+    }
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "name": "Kijiji Canada Rental Deal Alerts (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Every 6 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-search-url",
+              "name": "searchUrl",
+              "value": "https://www.kijiji.ca/b-apartments-condos/city-of-toronto/c37l1700273",
+              "type": "string"
+            },
+            {
+              "id": "assign-max-results",
+              "name": "maxResults",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-pages",
+              "name": "maxPages",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-filters",
+      "name": "Set Kijiji Search Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~kijiji-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchUrls: [$json.searchUrl], maxResults: $json.maxResults, maxPages: $json.maxPages }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-apify-http",
+      "name": "Fetch Kijiji Listings (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((i) => i.json);\nconst rows = raw.length === 1 && Array.isArray(raw[0]) ? raw[0] : raw;\nconst listings = rows.filter((r) => r && r.id && r.status !== 'no_results');\nlistings.sort((a, b) => Number(a.price ?? 1e9) - Number(b.price ?? 1e9));\nreturn listings.map((row) => {\n  const price = row.price ?? null;\n  const pets = String(row.pets_allowed || '').toLowerCase();\n  const isPetFriendly = ['1', 'true', 'limited', 'yes'].includes(pets);\n  const utils = row.utilities && typeof row.utilities === 'object' ? row.utilities : {};\n  const isBudgetDeal = price !== null && Number(price) <= 1800 && !row.is_top_ad;\n  return {\n    json: {\n      id: row.id,\n      title: (row.title || '').trim(),\n      price,\n      currency: row.currency || 'CAD',\n      bedrooms: row.bedrooms ?? null,\n      bathrooms: row.bathrooms ?? null,\n      unit_type: row.unit_type || '',\n      for_rent_by: row.for_rent_by || '',\n      address: row.address || '',\n      location_name: row.location_name || '',\n      isPetFriendly,\n      heatIncluded: Boolean(utils.heat),\n      isBudgetDeal,\n      sorting_date: row.sorting_date || '',\n      url: row.url || ''\n    }\n  };\n});"
+      },
+      "id": "node-score-deals",
+      "name": "Flag Budget Rental Deals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Kijiji Search Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Kijiji Search Inputs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Kijiji Listings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Kijiji Listings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Flag Budget Rental Deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

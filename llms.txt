@@ -1,0 +1,19 @@
+# Kijiji Scraper - Canada Listings Data n8n Workflows & Make.com Blueprints (Apify)
+
+> Ready-to-import MIT-licensed n8n workflows and Make.com scenario blueprints for the `benthepythondev/kijiji-scraper` Apify Actor, with curl/Node.js/Python quickstarts and live sample output.
+
+## Primary Links
+- [Apify Actor Store Page](https://apify.com/benthepythondev/kijiji-scraper): Official pay-per-event Apify Actor for Kijiji.ca Canada listings.
+- [GitHub Templates Repository](https://github.com/benthepythondev00/apify-kijiji-scraper-n8n-make-templates): 3 n8n workflows, 3 Make.com blueprints, quickstarts, and offline validation tests.
+- [MIT MCP Wrapper Kit](https://github.com/benthepythondev00/apify-kijiji-scraper-mcp): Zero-dependency Node.js and Python MCP stdio server for Claude, Cursor, VS Code, Windsurf, and Codex.
+
+## Included Templates
+1. `kijiji-rental-deal-alerts`: Scheduled Kijiji.ca search filtering organic Canadian rentals under a CAD price cap with pet-friendly and included-utility flags.
+2. `kijiji-fsbo-landlord-leads`: Daily Kijiji.ca search isolating For-Rent-By-Owner (`ownr`) listings with a transparent completeness and freshness score for CRM/Airtable ingestion.
+3. `kijiji-canada-market-digest`: Multi-city Kijiji.ca search aggregating min/median/max CAD rent, FSBO share, pet-friendly share, and unit-type counts.
+
+## Pricing (Apify Pay-per-Event, verified 2026-12-25)
+- Free: $0.003 per listing ($3.00 per 1,000 results) + $0.00005 per actor start.
+- Bronze: $0.0027 per listing ($2.70 per 1,000 results) + $0.000045 per actor start.
+- Silver: $0.00255 per listing ($2.55 per 1,000 results) + $0.0000425 per actor start.
+- Gold: $0.0024 per listing ($2.40 per 1,000 results) + $0.00004 per actor start.

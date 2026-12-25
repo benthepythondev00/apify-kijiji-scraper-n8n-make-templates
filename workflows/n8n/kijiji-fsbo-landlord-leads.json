@@ -1,0 +1,145 @@
+{
+  "name": "Kijiji FSBO Landlord Lead Scorer (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "node-daily-trigger",
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-search-url",
+              "name": "searchUrl",
+              "value": "https://www.kijiji.ca/b-apartments-condos/city-of-toronto/c37l1700273",
+              "type": "string"
+            },
+            {
+              "id": "assign-max-results",
+              "name": "maxResults",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "assign-max-pages",
+              "name": "maxPages",
+              "value": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-lead-filters",
+      "name": "Set Lead Sourcing Inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~kijiji-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchUrls: [$json.searchUrl], maxResults: $json.maxResults, maxPages: $json.maxPages }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-apify-http",
+      "name": "Fetch Kijiji Listings (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((i) => i.json);\nconst rows = raw.length === 1 && Array.isArray(raw[0]) ? raw[0] : raw;\nconst listings = rows.filter((r) => r && r.id && r.status !== 'no_results');\nconst scored = listings.map((row) => {\n  const isOwner = String(row.for_rent_by || '').toLowerCase() === 'ownr';\n  const hasCoords = row.latitude != null && row.longitude != null;\n  const imgCount = Number(row.image_count || 0);\n  const hasRating = row.poster_rating != null;\n  let leadScore = 0;\n  if (isOwner) leadScore += 40;\n  if (hasCoords) leadScore += 20;\n  if (imgCount >= 5) leadScore += 20;\n  if (row.address) leadScore += 10;\n  if (hasRating) leadScore += 10;\n  return {\n    json: {\n      id: row.id,\n      title: (row.title || '').trim(),\n      poster_id: row.poster_id || '',\n      for_rent_by: row.for_rent_by || '',\n      isOwner,\n      poster_rating: row.poster_rating ?? null,\n      price: row.price ?? null,\n      currency: row.currency || 'CAD',\n      address: row.address || '',\n      latitude: row.latitude ?? null,\n      longitude: row.longitude ?? null,\n      image_count: imgCount,\n      leadScore,\n      isHighPriorityFsbo: isOwner && leadScore >= 80,\n      activation_date: row.activation_date || '',\n      url: row.url || ''\n    }\n  };\n});\nscored.sort((a, b) => b.json.leadScore - a.json.leadScore);\nreturn scored;"
+      },
+      "id": "node-rank-fsbo",
+      "name": "Score & Rank FSBO Landlord Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Lead Sourcing Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Lead Sourcing Inputs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Kijiji Listings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Kijiji Listings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Score & Rank FSBO Landlord Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
